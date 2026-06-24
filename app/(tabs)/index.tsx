@@ -1,98 +1,39 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useMemo, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, ToastAndroid, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import DraggableFlatList, { RenderItemParams } from 'react-native-draggable-flatlist';
+import { TaskCard } from '@/components/task-card';
+import { TaskFormModal } from '@/components/task-form-modal';
+import { useApp } from '@/context/app-context';
+import type { Category, Task } from '@/types/task';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+type Filter = 'Sve' | Category | 'Završeno';
+const filters: Filter[] = ['Sve', 'Posao', 'Škola', 'Privatno', 'Trening', 'Završeno'];
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
-
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
-  );
+  const { colors, tasks, user, dailyGoal, reorderTasks } = useApp();
+  const [query, setQuery] = useState(''); const [filter, setFilter] = useState<Filter>('Sve'); const [formOpen, setFormOpen] = useState(false); const [editing, setEditing] = useState<Task | null>(null);
+  const today = tasks.filter(task => sameDay(new Date(task.dueAt), new Date()));
+  const completed = today.filter(task => task.completed).length;
+  const percent = Math.min(100, Math.round((completed / Math.max(dailyGoal, 1)) * 100));
+  const visible = useMemo(() => tasks.filter(task => filter === 'Sve' || (filter === 'Završeno' ? task.completed : task.category === filter)).filter(task => task.title.toLowerCase().includes(query.toLowerCase())).sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime() || a.order - b.order), [tasks, filter, query]);
+  const greeting = new Date().getHours() < 12 ? 'Dobro jutro' : new Date().getHours() < 18 ? 'Dobar dan' : 'Dobro veče';
+  const openEdit = (task: Task) => { setEditing(task); setFormOpen(true); };
+  const header = <>
+    <View style={styles.top}><View><Text style={[styles.greeting, { color: colors.muted }]}>{greeting},</Text><Text style={[styles.name, { color: colors.text }]}>{user?.name.split(' ')[0]} 👋</Text></View><View style={styles.topActions}><Pressable style={[styles.circleButton, { backgroundColor: colors.surface }]}><Ionicons name="notifications-outline" size={21} color={colors.text} /><View style={[styles.badge, { backgroundColor: colors.danger }]} /></Pressable><View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}><Text style={{ color: colors.primary, fontWeight: '900' }}>{user?.name.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase()}</Text></View></View></View>
+    <View style={[styles.progressCard, { backgroundColor: colors.primary }]}><View style={styles.progressCopy}><Text style={styles.progressEyebrow}>DNEVNI CILJ</Text><Text style={styles.progressTitle}>Nastavi tako!</Text><Text style={styles.progressText}>{completed} od {dailyGoal} zadataka završeno</Text><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.max(8, percent)}%` }]} /></View></View><View style={styles.ring}><View style={styles.ringInner}><Text style={styles.ringValue}>{percent}%</Text><Text style={styles.ringLabel}>gotovo</Text></View></View><View style={styles.decorOne} /><View style={styles.decorTwo} /></View>
+    <View style={styles.statsRow}><View style={[styles.stat, { backgroundColor: colors.surface, borderColor: colors.border }]}><View style={[styles.statIcon, { backgroundColor: '#EEEAFE' }]}><Ionicons name="list" color="#6757D9" size={18} /></View><View><Text style={[styles.statValue, { color: colors.text }]}>{today.length}</Text><Text style={[styles.statLabel, { color: colors.muted }]}>Ukupno</Text></View></View><View style={[styles.stat, { backgroundColor: colors.surface, borderColor: colors.border }]}><View style={[styles.statIcon, { backgroundColor: '#E1F5EB' }]}><Ionicons name="checkmark" color="#39A975" size={18} /></View><View><Text style={[styles.statValue, { color: colors.text }]}>{completed}</Text><Text style={[styles.statLabel, { color: colors.muted }]}>Završeno</Text></View></View><View style={[styles.stat, { backgroundColor: colors.surface, borderColor: colors.border }]}><View style={[styles.statIcon, { backgroundColor: '#FFF0DF' }]}><Ionicons name="time" color="#E49A3F" size={18} /></View><View><Text style={[styles.statValue, { color: colors.text }]}>{today.length - completed}</Text><Text style={[styles.statLabel, { color: colors.muted }]}>Preostalo</Text></View></View></View>
+    <View style={styles.sectionHead}><Text style={[styles.sectionTitle, { color: colors.text }]}>Moji zadaci</Text><Text style={[styles.count, { color: colors.muted }]}>{visible.length} zadatka</Text></View>
+    <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}><Ionicons name="search" size={19} color={colors.muted} /><TextInput value={query} onChangeText={setQuery} placeholder="Pretraži zadatke..." placeholderTextColor={colors.muted} style={[styles.searchInput, { color: colors.text }]} /><Pressable style={[styles.filterButton, { backgroundColor: colors.primarySoft }]}><Ionicons name="options-outline" size={18} color={colors.primary} /></Pressable></View>
+    <ScrollView horizontal contentContainerStyle={styles.filters} showsHorizontalScrollIndicator={false}>{filters.map(item => <Pressable key={item} onPress={() => setFilter(item)} style={[styles.chip, { backgroundColor: filter === item ? colors.primary : colors.surface, borderColor: filter === item ? colors.primary : colors.border }]}><Text style={{ color: filter === item ? '#fff' : colors.muted, fontWeight: '700', fontSize: 12 }}>{item}</Text></Pressable>)}</ScrollView>
+  </>;
+  return <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: colors.background }]}>
+    <DraggableFlatList data={visible} keyExtractor={item => item.id} ListHeaderComponent={header} ListEmptyComponent={<View style={styles.empty}><Ionicons name="sparkles-outline" size={28} color={colors.primary} /><Text style={[styles.emptyTitle, { color: colors.text }]}>Sve je sređeno</Text><Text style={{ color: colors.muted }}>Dodaj novi zadatak ili promeni filter.</Text></View>} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false} onDragEnd={({ data }) => { reorderTasks(data); if (Platform.OS === 'android') ToastAndroid.show('Novi redosled je sačuvan', ToastAndroid.SHORT); }} renderItem={({ item, drag, isActive }: RenderItemParams<Task>) => <TaskCard task={item} onEdit={() => openEdit(item)} drag={drag} isActive={isActive} />} />
+    <Pressable onPress={() => { setEditing(null); setFormOpen(true); }} style={[styles.fab, { backgroundColor: colors.primary }]}><Ionicons name="add" size={29} color="#fff" /></Pressable>
+    <TaskFormModal visible={formOpen} task={editing} onClose={() => setFormOpen(false)} />
+  </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
+const styles = StyleSheet.create({ root: { flex: 1 }, list: { paddingHorizontal: 19, paddingBottom: 110 }, top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 9, marginBottom: 21 }, greeting: { fontSize: 13, fontWeight: '500' }, name: { fontSize: 23, fontWeight: '900', marginTop: 2 }, topActions: { flexDirection: 'row', gap: 10, alignItems: 'center' }, circleButton: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }, badge: { position: 'absolute', right: 9, top: 8, width: 7, height: 7, borderRadius: 4, borderWidth: 1.5, borderColor: '#fff' }, avatar: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }, progressCard: { height: 148, borderRadius: 25, padding: 21, overflow: 'hidden', flexDirection: 'row', marginBottom: 14 }, progressCopy: { flex: 1, zIndex: 2 }, progressEyebrow: { color: '#DCD7FF', fontSize: 9.5, fontWeight: '900', letterSpacing: 1.2 }, progressTitle: { color: '#fff', fontSize: 21, fontWeight: '900', marginTop: 7 }, progressText: { color: '#E6E3FF', fontSize: 11.5, marginTop: 4 }, progressTrack: { height: 5, backgroundColor: 'rgba(255,255,255,.22)', borderRadius: 3, width: 175, marginTop: 16 }, progressFill: { height: 5, borderRadius: 3, backgroundColor: '#fff' }, ring: { width: 91, height: 91, borderRadius: 46, borderWidth: 7, borderColor: 'rgba(255,255,255,.3)', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', zIndex: 2 }, ringInner: { alignItems: 'center' }, ringValue: { color: '#fff', fontWeight: '900', fontSize: 20 }, ringLabel: { color: '#DCD7FF', fontSize: 9 }, decorOne: { position: 'absolute', width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,.06)', right: -35, top: -55 }, decorTwo: { position: 'absolute', width: 100, height: 100, borderRadius: 50, backgroundColor: 'rgba(255,255,255,.05)', left: -40, bottom: -70 }, statsRow: { flexDirection: 'row', gap: 8, marginBottom: 25 }, stat: { flex: 1, height: 65, borderRadius: 18, borderWidth: 1, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }, statIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, statValue: { fontWeight: '900', fontSize: 16 }, statLabel: { fontSize: 9.5, marginTop: 1 }, sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }, sectionTitle: { fontSize: 18, fontWeight: '900' }, count: { fontSize: 11.5 }, search: { height: 49, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, marginBottom: 10 }, searchInput: { flex: 1, fontSize: 13.5, paddingHorizontal: 10 }, filterButton: { width: 35, height: 35, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginRight: 6 }, filters: { gap: 8, paddingVertical: 2, paddingBottom: 15 }, chip: { borderWidth: 1, borderRadius: 11, paddingHorizontal: 14, paddingVertical: 9 }, fab: { position: 'absolute', right: 21, bottom: Platform.OS === 'ios' ? 25 : 20, width: 57, height: 57, borderRadius: 19, alignItems: 'center', justifyContent: 'center', shadowColor: '#6757D9', shadowOpacity: .35, shadowRadius: 13, shadowOffset: { width: 0, height: 7 }, elevation: 8 }, empty: { alignItems: 'center', paddingVertical: 34, gap: 7 }, emptyTitle: { fontWeight: '800', fontSize: 16 } });

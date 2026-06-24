@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "902829750000",
+    "project_id": "taskapp-25751",
+    "storage_bucket": "taskapp-25751.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:902829750000:android:b5d78045d7c0fff2953435",
+        "android_client_info": {
+          "package_name": "com.sladjan.taskapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBcXWrH2wd-Rl6qOnboikeajUqC3lTcW28"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
